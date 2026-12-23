@@ -1,6 +1,6 @@
 package mygit.Exception;
 
-public class VcsException extends Exception{
+public class VcsException extends RuntimeException{
     public VcsException(String message) {
         super(message);
     }
