@@ -11,14 +11,18 @@ public class MyHashMap<K,V> {
     private MapEntry<K, V>[] buckets;
     private int size;
 
+    public MyHashMap() {
+        this(16);
+    }
+
     @SuppressWarnings("unchecked")
-    public MyHashMap(int initialCapacity, int prime) {
+    public MyHashMap(int initialCapacity) {
         if (initialCapacity < 1) {
             initialCapacity = 16;
         }
         this.buckets = (MapEntry<K, V>[]) new MapEntry[initialCapacity];
         this.size = 0;
-        this.prime = prime;
+        this.prime = 1000000007;
         this.capacity = initialCapacity;
         Random random = new Random();
         scale = random.nextInt(prime - 1) + 1;
@@ -95,6 +99,10 @@ public class MyHashMap<K,V> {
             current = current.next;
         }
         return null;
+    }
+
+    public boolean containsKey(K key) {
+        return findEntry(key) != null;
     }
 
     @SuppressWarnings("unchecked")
