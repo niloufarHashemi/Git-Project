@@ -29,7 +29,8 @@ public class MyArrayList<T> {
     }
 
     public void add(int index, T data) {
-        checkIndex(index);
+        if (index < 0 || index > size)
+            throw new InvalidIndexException("Index " + index + " is out of range");
         if (size == arr.length)
             resize();
         for (int i = size; i > index; i--) {
