@@ -1,8 +1,9 @@
 package mygit.Core;
 
 import mygit.DataStructures.AVLTree;
+import mygit.DataStructures.Identifiable;
 
-public class Commit {
+public class Commit implements Identifiable {
 
     private final String id;
     private final String parentHash;
