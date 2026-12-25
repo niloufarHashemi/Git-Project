@@ -14,5 +14,7 @@ public interface WorkspaceStorage {
 
     void deleteFile(String relPath);
 
-    MyArrayList<String> listChildren(String relDir);
+    MyArrayList<String> listFiles(String relDir);
+
+    String cleanPath(String relPath);
 }

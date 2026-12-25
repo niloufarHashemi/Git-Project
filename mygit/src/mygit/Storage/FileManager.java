@@ -82,6 +82,11 @@ public class FileManager implements WorkspaceStorage {
         }
     }
 
+    @Override
+    public String cleanPath(String relPath) {
+        return normalize(relPath);
+    }
+
     public void makeDirectory(String relPath) {
         try {
             Files.createDirectories(resolve(relPath).toPath());
@@ -120,6 +125,18 @@ public class FileManager implements WorkspaceStorage {
         if (names == null) return result;
         for (String x : names)
             result.add(x);
+        return result;
+    }
+
+    public MyArrayList<String> listFiles(String relDir) {
+        MyArrayList<String> result = new MyArrayList<>();
+        String base = normalize(relDir);
+        File dir = base.isEmpty() ? root : new File(root, base);
+        if (dir.isFile()) {
+            result.add(base);
+            return result;
+        }
+        walk(dir, base, result);
         return result;
     }
 

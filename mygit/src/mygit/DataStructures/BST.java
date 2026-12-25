@@ -70,7 +70,7 @@ public class BST<K extends Comparable<K>, V> {
         while (current != null || !stack.isEmpty()) {
             while (current != null) {
                 stack.add(current);
-                current = current.getRight();
+                current = current.getLeft();
             }
             current = stack.removeAt(stack.size() - 1);
             result.add(current.getValue());
