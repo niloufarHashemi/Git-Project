@@ -19,13 +19,15 @@ public class Main {
         RepositoryStorage storage = new FileRepositoryStorage(files);
         Hasher hasher = new Sha1Hasher();
         RepositoryContext context = new RepositoryContext(storage, files);
+        StatusService statusService = new StatusService(context, hasher);
 
         new ConsoleView(
                 new RepositoryService(context),
                 new TrackingService(context, hasher),
-                new StatusService(context, hasher),
+                statusService,
                 new CommitService(context, hasher),
                 new HistoryService(context),
+                new BranchService(context, statusService),
                 files.getRoot().getPath()).run();
     }
 }

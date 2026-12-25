@@ -15,18 +15,20 @@ public class ConsoleView {
     private final TrackingService trackingService;
     private final CommitService commitService;
     private final HistoryService historyService;
+    private final BranchService branchService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
 
     public ConsoleView(RepositoryService repositoryService, TrackingService trackingService,
                        StatusService statusService, CommitService commitService,
-                       HistoryService historyService, String rootPath) {
+                       HistoryService historyService, BranchService branchService, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
         this.trackingService = trackingService;
         this.historyService = historyService;
+        this.branchService = branchService;
         this.rootPath = rootPath;
         this.commands = new Command[] {
                 new Command("init", "git init", "Create an empty repository",
@@ -126,6 +128,24 @@ public class ConsoleView {
                                 System.out.println(hits[i].shortId + " (score " + hits[i].score + ") "
                                         + hits[i].time + "  " + hits[i].message);
                             }
+                        }),
+                new Command("branch", "git branch [<branch_name>]", "List branches or create one",
+                        args -> {
+                            if (args.length == 0) {
+                                String[] lines = branchService.listBranches();
+                                for (int i = 0; i < lines.length; i++) {
+                                    System.out.println(lines[i]);
+                                }
+                            } else if (args.length == 1) {
+                                System.out.println("Created branch '" + branchService.createBranch(args[0]) + "'");
+                            } else {
+                                throw new InvalidInputException("Usage: git branch [<branch_name>]");
+                            }
+                        }),
+                new Command("checkout", "git checkout <branch_name | commit_id>", "Switch branch or commit",
+                        args -> {
+                            requireArgs(args, 1, "git checkout <branch_name | commit_id>");
+                            System.out.println(branchService.checkout(args[0]));
                         })
         };
     }
