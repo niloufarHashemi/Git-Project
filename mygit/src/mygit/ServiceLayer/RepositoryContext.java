@@ -1,5 +1,6 @@
 package mygit.ServiceLayer;
 
+import mygit.Algorithms.LowestCommonAncestor;
 import mygit.Core.*;
 import mygit.DataStructures.AVLTree;
 import mygit.DataStructures.MyArrayList;
@@ -90,6 +91,23 @@ public class RepositoryContext {
         if (found == null)
             throw new InvalidInputException("Commit not found: " + idOrPrefix);
         return found;
+    }
+
+    public String commonAncestor(String idA, String idB) {
+        Repository r = repo();
+        return new LowestCommonAncestor(id -> {
+            Commit c = r.getCommits().get(id);
+            if (c == null)
+                throw new StorageException("History is broken, missing commit: " + id);
+            return c.getParentHash();
+        }).find(idA, idB);
+    }
+
+    public void requireNoMerge() {
+        if (repo().getMergeState() != null) {
+            throw new StateException(
+                    "A merge is in progress. Resolve all conflicts or run: git merge --abort");
+        }
     }
 
     public RepositoryStorage getStorage() {

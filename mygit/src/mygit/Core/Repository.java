@@ -10,6 +10,7 @@ public class Repository {
     private final StagingArea staging;
     private final Config config;
     private Head head;
+    private MergeState mergeState;
 
     public Repository(BST<String, Commit> commits, BranchTree<Commit> branches, RefTable refs,
                       Head head, Config config, StagingArea staging) {
@@ -21,6 +22,10 @@ public class Repository {
         this.staging = staging;
     }
 
+    public MergeState getMergeState() { return mergeState; }
+    public void setMergeState(MergeState mergeState) {
+        this.mergeState = mergeState;
+    }
     public BST<String, Commit> getCommits() { return commits; }
     public BranchTree<Commit> getBranches() { return branches; }
     public RefTable getRefs() { return refs; }

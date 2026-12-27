@@ -1,10 +1,6 @@
 package mygit.Storage;
 
-import mygit.Core.Commit;
-import mygit.Core.Config;
-import mygit.Core.Head;
-import mygit.Core.Repository;
-import mygit.Core.StagingArea;
+import mygit.Core.*;
 import mygit.DataStructures.BranchNode;
 
 public interface RepositoryStorage {
@@ -23,4 +19,6 @@ public interface RepositoryStorage {
     void writeCommitFile(String commitId, String path, byte[] content);
     byte[] readCommitFile(String commitId, String path);
     void saveBranch(BranchNode<Commit> node, String tipCommitId);
+    void saveMergeState(MergeState state);
+    void clearMergeState();
 }

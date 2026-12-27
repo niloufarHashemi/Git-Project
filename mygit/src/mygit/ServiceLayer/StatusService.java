@@ -3,6 +3,7 @@ package mygit.ServiceLayer;
 import mygit.Algorithms.Hasher;
 import mygit.Core.*;
 import mygit.DataStructures.*;
+import mygit.Exception.StateException;
 
 public class StatusService {
     private final RepositoryContext context;
@@ -62,9 +63,28 @@ public class StatusService {
                 deleted.add(refPaths.get(i));
             }
         }
-        return new StatusReport(branchLine(repo.getHead()),
+        MergeState merge = repo.getMergeState();
+        String mergeLine = merge == null ? null
+                : "Merging branch '" + merge.getSourceBranch() + "' ("
+                + merge.getConflicts().size() + " conflict(s) unresolved)";
+
+        return new StatusReport(branchLine(repo.getHead()), mergeLine,
                 ListUtil.toArray(staged), ListUtil.toArray(modified),
                 ListUtil.toArray(deleted), ListUtil.toArray(untracked));
+    }
+
+    public void requireClean() {
+        requireClean("switch");
+    }
+
+    public void requireClean(String action) {
+        StatusReport r = status();
+        if (!r.isClean()) {
+            throw new StateException("Cannot " + action + ": you have uncommitted changes ("
+                    + r.staged.length + " staged, " + r.modified.length + " modified, "
+                    + r.deleted.length + " deleted, " + r.untracked.length + " untracked). "
+                    + "Commit or discard them first.");
+        }
     }
 
     private static String branchLine(Head head) {

@@ -15,6 +15,7 @@ public class FileRepositoryStorage implements RepositoryStorage {
     private static final String COMMITS = REPO + "/commits";
     private static final String HEADS = REPO + "/refs/heads";
     private static final String DEFAULT_BRANCH = "main";
+    private static final String STATE_MERGE = REPO + "/STATE_MERGE";
     private final FileManager files;
 
     public FileRepositoryStorage(FileManager files) {
@@ -48,7 +49,9 @@ public class FileRepositoryStorage implements RepositoryStorage {
         MyArrayList<BranchRecord> records = loadBranchRecords();
         for (int i = 0; i < records.size(); i++)
             buildBranch(records.get(i), tree, refs, commits);
-        return new Repository(commits, tree, refs, loadHead(), loadConfig(), loadStaging());
+        Repository repo = new Repository(commits, tree, refs, loadHead(), loadConfig(), loadStaging());
+        repo.setMergeState(loadMergeState());
+        return repo;
     }
 
     @Override
@@ -366,5 +369,49 @@ public class FileRepositoryStorage implements RepositoryStorage {
         if (!ok)
             throw new InvalidInputException("Invalid name: " + name);
         return name;
+    }
+
+    @Override
+    public void saveMergeState(MergeState s) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("source=").append(escape(s.getSourceBranch())).append('\n');
+        sb.append("base=").append(s.getBaseCommitId()).append('\n');
+        sb.append("sourceCommit=").append(s.getSourceCommitId()).append('\n');
+        MyArrayList<String> conflicts = s.getConflicts();
+        for (int i = 0; i < conflicts.size(); i++)
+            sb.append("conflict=").append(escape(conflicts.get(i))).append('\n');
+        writeText(STATE_MERGE, sb.toString());
+    }
+
+    @Override
+    public void clearMergeState() {
+        files.deleteFile(STATE_MERGE);
+    }
+
+    private MergeState loadMergeState() {
+        if (!files.isFile(STATE_MERGE))
+            return null;
+        String source = "";
+        String base = "";
+        String sourceCommit = "";
+        MyArrayList<String> conflicts = new MyArrayList<>();
+        MyArrayList<String> lines = splitLines(readText(STATE_MERGE));
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            int eq = line.indexOf('=');
+            if (eq <= 0)
+                continue;
+            String key = line.substring(0, eq);
+            String val = line.substring(eq + 1);
+            switch (key) {
+                case "source" -> source = unescape(val);
+                case "base" -> base = val;
+                case "sourceCommit" -> sourceCommit = val;
+                case "conflict" -> conflicts.add(unescape(val));
+            }
+        }
+        if (source.isEmpty() || base.isEmpty() || sourceCommit.isEmpty())
+            throw new StorageException("STATE_MERGE file is corrupted");
+        return new MergeState(source, base, sourceCommit, conflicts);
     }
 }

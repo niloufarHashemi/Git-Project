@@ -16,19 +16,24 @@ public class ConsoleView {
     private final CommitService commitService;
     private final HistoryService historyService;
     private final BranchService branchService;
+    private final MergeService mergeService;
+    private final RevertService revertService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
 
     public ConsoleView(RepositoryService repositoryService, TrackingService trackingService,
                        StatusService statusService, CommitService commitService,
-                       HistoryService historyService, BranchService branchService, String rootPath) {
+                       HistoryService historyService, BranchService branchService,
+                       MergeService mergeService, RevertService revertService, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
         this.trackingService = trackingService;
         this.historyService = historyService;
         this.branchService = branchService;
+        this.mergeService = mergeService;
+        this.revertService = revertService;
         this.rootPath = rootPath;
         this.commands = new Command[] {
                 new Command("init", "git init", "Create an empty repository",
@@ -146,20 +151,49 @@ public class ConsoleView {
                         args -> {
                             requireArgs(args, 1, "git checkout <branch_name | commit_id>");
                             System.out.println(branchService.checkout(args[0]));
+                        }),
+                new Command("merge", "git merge <source_branch> | --abort", "Merge a branch into the current one",
+                        args -> {
+                            if (args.length == 1 && (args[0].equals("--abort") || args[0].equals("-abort"))) {
+                                System.out.println(mergeService.abort());
+                            } else if (args.length == 1 && !args[0].startsWith("-")) {
+                                System.out.println(mergeService.merge(args[0]));
+                            } else {
+                                throw new InvalidInputException("Usage: git merge <source_branch> | git merge --abort");
+                            }
+                        }),
+                new Command("conflict", "git conflict resolve <file> -use <ours|theirs|manual>",
+                        "Resolve a conflict during a merge",
+                        args -> {
+                            boolean ok = args.length == 4 && args[0].equals("resolve")
+                                    && (args[2].equals("-use") || args[2].equals("--use"));
+                            if (!ok) {
+                                throw new InvalidInputException(
+                                        "Usage: git conflict resolve <file_path> -use <ours|theirs|manual>");
+                            }
+                            System.out.println(mergeService.resolve(args[1], args[3]));
+                        }),
+                new Command("revert", "git revert <commit_id>", "Undo a commit with a new commit",
+                        args -> {
+                            requireArgs(args, 1, "git revert <commit_id>");
+                            System.out.println(revertService.revert(args[0]));
                         })
         };
     }
 
     private void printStatus(StatusReport r) {
-        System.out.println(r.getBranchLine());
+        System.out.println(r.branchLine);
+        if (r.mergeLine != null) {
+            System.out.println(r.mergeLine);
+        }
         if (r.isClean()) {
             System.out.println("Nothing to commit, working tree clean");
             return;
         }
-        printSection("Staged:", r.getStaged());
-        printSection("Modified:", r.getModified());
-        printSection("Deleted:", r.getDeleted());
-        printSection("Untracked:", r.getUntracked());
+        printSection("Staged:", r.staged);
+        printSection("Modified:", r.modified);
+        printSection("Deleted:", r.deleted);
+        printSection("Untracked:", r.untracked);
     }
 
     private void printSection(String title, String[] lines) {

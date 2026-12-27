@@ -20,14 +20,17 @@ public class Main {
         Hasher hasher = new Sha1Hasher();
         RepositoryContext context = new RepositoryContext(storage, files);
         StatusService statusService = new StatusService(context, hasher);
+        CommitService commitService = new CommitService(context, hasher);
 
         new ConsoleView(
                 new RepositoryService(context),
                 new TrackingService(context, hasher),
                 statusService,
-                new CommitService(context, hasher),
+                commitService,
                 new HistoryService(context),
                 new BranchService(context, statusService),
+                new MergeService(context, statusService, commitService, hasher),
+                new RevertService(context, statusService, commitService),
                 files.getRoot().getPath()).run();
     }
 }

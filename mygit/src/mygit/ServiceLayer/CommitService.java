@@ -15,7 +15,7 @@ public class CommitService {
         this.hasher = hasher;
     }
 
-    public String commit(String message) {
+    public String create(String message, boolean allowEmpty) {
         Repository repo = context.repo();
         RepositoryStorage storage = context.getStorage();
         StagingArea staging = repo.getStaging();
@@ -25,7 +25,7 @@ public class CommitService {
         String text = message == null ? "" : message.trim();
         if (text.isEmpty())
             throw new InvalidInputException("Commit message must not be empty.");
-        if (staging.isEmpty())
+        if (!allowEmpty && staging.isEmpty())
             throw new StateException("Nothing to commit: the staging area is empty.");
         if (!config.hasUser())
             throw new StateException("Author is not set. Run: git register <name> <email>");
@@ -71,6 +71,15 @@ public class CommitService {
         staging.clear();
         storage.clearStaging();
         return "[" + node.getName() + " " + id.substring(0, 7) + "] " + text;
+    }
+
+    public String commit(String message) {
+        context.requireNoMerge();
+        return create(message, false);
+    }
+
+    public String commitMerge(String message) {
+        return create(message, true);
     }
 
     private static String buildMetadata(String parentId, MyArrayList<String> paths,

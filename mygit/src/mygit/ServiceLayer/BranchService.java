@@ -59,6 +59,7 @@ public class BranchService {
 
     public String checkout(String target) {
         Repository repo = context.repo();
+        context.requireNoMerge();
         if (repo.getCommits().isEmpty())
             throw new StateException("No commits yet. Nothing to checkout.");
         String name = target == null ? "" : target.trim();
@@ -82,7 +83,7 @@ public class BranchService {
             destination = context.resolveCommit(name);
             newHead = Head.detached(destination.getId());
         }
-        requireClean();
+        context.requireNoMerge();
         switchFiles(context.currentFiles(), destination.getFiles());
         repo.setHead(newHead);
         context.getStorage().saveHead(newHead);
@@ -92,16 +93,6 @@ public class BranchService {
                     + destination.getMessage() + " (detached)";
         }
         return "Switched to branch '" + name + "'";
-    }
-
-    private void requireClean() {
-        StatusReport statusReport = statusService.status();
-        if (!statusReport.isClean()) {
-            throw new StateException("Cannot switch: you have uncommitted changes ("
-                    + statusReport.getStaged().length + " staged, " + statusReport.getModified().length + " modified, "
-                    + statusReport.getDeleted().length + " deleted, " + statusReport.getUntracked().length + " untracked). "
-                    + "Commit or discard them first.");
-        }
     }
 
     private void switchFiles(AVLTree<String, TrackedFile> from, AVLTree<String, TrackedFile> to) {
