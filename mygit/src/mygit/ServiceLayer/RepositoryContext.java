@@ -12,13 +12,15 @@ import mygit.Storage.*;
 
 public class RepositoryContext {
 
-    private final RepositoryStorage storage;
-    private final WorkspaceStorage workspace;
+    private RepositoryStorage storage;
+    private WorkspaceStorage workspace;
+    private String rootPath;
     private Repository repository;
 
-    public RepositoryContext(RepositoryStorage storage, WorkspaceStorage workspace) {
+    public RepositoryContext(RepositoryStorage storage, WorkspaceStorage workspace, String rootPath) {
         this.storage = storage;
         this.workspace = workspace;
+        this.rootPath = rootPath;
     }
 
     public Repository repo() {
@@ -108,6 +110,17 @@ public class RepositoryContext {
             throw new StateException(
                     "A merge is in progress. Resolve all conflicts or run: git merge --abort");
         }
+    }
+
+    public void rebind(RepositoryStorage newStorage, WorkspaceStorage newWorkspace, String newRootPath) {
+        this.storage = newStorage;
+        this.workspace = newWorkspace;
+        this.rootPath = newRootPath;
+        this.repository = null;
+    }
+
+    public String getRootPath() {
+        return rootPath;
     }
 
     public RepositoryStorage getStorage() {

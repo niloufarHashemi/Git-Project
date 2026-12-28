@@ -53,4 +53,8 @@ public class RepositoryService {
         }
         return at > 0 && at < email.length() - 1;
     }
+
+    public String rootPath() {
+        return context.getRootPath();
+    }
 }

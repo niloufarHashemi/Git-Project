@@ -2,6 +2,7 @@ package mygit.Storage;
 
 import mygit.Core.*;
 import mygit.DataStructures.BranchNode;
+import mygit.DataStructures.MyArrayList;
 
 public interface RepositoryStorage {
 
@@ -21,4 +22,6 @@ public interface RepositoryStorage {
     void saveBranch(BranchNode<Commit> node, String tipCommitId);
     void saveMergeState(MergeState state);
     void clearMergeState();
+    MyArrayList<PullRequest> loadRequests();
+    void saveRequest(PullRequest request);
 }

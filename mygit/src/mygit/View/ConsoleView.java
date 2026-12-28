@@ -18,6 +18,8 @@ public class ConsoleView {
     private final BranchService branchService;
     private final MergeService mergeService;
     private final RevertService revertService;
+    private final RemoteService remoteService;
+    private final PullRequestService pullRequestService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
@@ -25,7 +27,8 @@ public class ConsoleView {
     public ConsoleView(RepositoryService repositoryService, TrackingService trackingService,
                        StatusService statusService, CommitService commitService,
                        HistoryService historyService, BranchService branchService,
-                       MergeService mergeService, RevertService revertService, String rootPath) {
+                       MergeService mergeService, RevertService revertService,
+                       RemoteService remoteService, PullRequestService pullRequestService, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
@@ -35,12 +38,32 @@ public class ConsoleView {
         this.mergeService = mergeService;
         this.revertService = revertService;
         this.rootPath = rootPath;
+        this.remoteService = remoteService;
+        this.pullRequestService = pullRequestService;
+        Handler pullRequestHandler = args -> {
+            String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
+            if (args.length == 1 && isOption(args[0], "list")) {
+                String[] lines = pullRequestService.list();
+                if (lines.length == 0)
+                    System.out.println("No pull requests");
+                for (int i = 0; i < lines.length; i++)
+                    System.out.println(lines[i]);
+            } else if (args.length == 2 && isOption(args[0], "reject")) {
+                System.out.println(pullRequestService.reject(args[1]));
+            } else if (args.length == 2 && isOption(args[0], "accept")) {
+                System.out.println(pullRequestService.accept(args[1]));
+            } else if (args.length == 4 && args[2].equals("-m") && !args[0].startsWith("-")) {
+                System.out.println(pullRequestService.create(args[0], args[1], args[3]));
+            } else {
+                throw new InvalidInputException(usage);
+            }
+        };
         this.commands = new Command[] {
                 new Command("init", "git init", "Create an empty repository",
                         args -> {
                             requireArgs(args, 0, "git init");
                             repositoryService.init();
-                            System.out.println("Initialized empty repository in " + rootPath + "/.mygit");
+                            System.out.println("Initialized empty repository in " + repositoryService.rootPath() + "/.mygit");
                         }),
                 new Command("register", "git register <name> <email>", "Set the commit author",
                         args -> {
@@ -177,7 +200,37 @@ public class ConsoleView {
                         args -> {
                             requireArgs(args, 1, "git revert <commit_id>");
                             System.out.println(revertService.revert(args[0]));
-                        })
+                        }),
+                new Command("remote", "git remote [<remote_path>]", "Show or set the remote folder",
+                        args -> {
+                            if (args.length == 0) {
+                                String current = remoteService.currentRemote();
+                                System.out.println(current == null ? "No remote is set" : current);
+                            } else if (args.length == 1) {
+                                System.out.println("Remote set to " + remoteService.setRemote(args[0]));
+                            } else {
+                                throw new InvalidInputException("Usage: git remote [<remote_path>]");
+                            }
+                        }),
+                new Command("clone", "git clone <remote_path> <local_path>", "Copy a repository into a new folder",
+                        args -> {
+                            requireArgs(args, 2, "git clone <remote_path> <local_path>");
+                            System.out.println(remoteService.cloneRepository(args[0], args[1]));
+                        }),
+                new Command("push", "git push <branch_name>", "Send a branch to the remote",
+                        args -> {
+                            requireArgs(args, 1, "git push <branch_name>");
+                            System.out.println(remoteService.push(args[0]));
+                        }),
+                new Command("pull", "git pull <branch_name>", "Get a branch from the remote",
+                        args -> {
+                            requireArgs(args, 1, "git pull <branch_name>");
+                            System.out.println(remoteService.pull(args[0]));
+                        }),
+                new Command("pull-request", "git pull-request <src> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>",
+                        "Manage merge requests on the remote", pullRequestHandler),
+                new Command("request-pull", "git request-pull -accept <id>",
+                        "Same as pull-request (accept form used in the project text)", pullRequestHandler)
         };
     }
 
@@ -272,6 +325,10 @@ public class ConsoleView {
     private static void requireArgs(String[] args, int expected, String usage) {
         if (args.length != expected)
             throw new InvalidInputException("Usage: " + usage);
+    }
+
+    private static boolean isOption(String arg, String name) {
+        return arg.equals("-" + name) || arg.equals("--" + name);
     }
 
     private void printHelp() {

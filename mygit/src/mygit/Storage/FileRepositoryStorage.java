@@ -16,6 +16,7 @@ public class FileRepositoryStorage implements RepositoryStorage {
     private static final String HEADS = REPO + "/refs/heads";
     private static final String DEFAULT_BRANCH = "main";
     private static final String STATE_MERGE = REPO + "/STATE_MERGE";
+    private static final String REQUESTS = REPO + "/requests-pull";
     private final FileManager files;
 
     public FileRepositoryStorage(FileManager files) {
@@ -413,5 +414,39 @@ public class FileRepositoryStorage implements RepositoryStorage {
         if (source.isEmpty() || base.isEmpty() || sourceCommit.isEmpty())
             throw new StorageException("STATE_MERGE file is corrupted");
         return new MergeState(source, base, sourceCommit, conflicts);
+    }
+
+    @Override
+    public void saveRequest(PullRequest r) {
+        String text = "id=" + r.getId() + "\n"
+                + "title=" + escape(r.getTitle()) + "\n"
+                + "source=" + escape(r.getSourceBranch()) + "\n"
+                + "target=" + escape(r.getTargetBranch()) + "\n"
+                + "status=" + r.getStatus().name() + "\n";
+        writeText(REQUESTS + "/" + r.getId(), text);
+    }
+
+    @Override
+    public MyArrayList<PullRequest> loadRequests() {
+        MyArrayList<PullRequest> sorted = new MyArrayList<>();
+        MyArrayList<String> names = files.listChildren(REQUESTS);
+        for (int i = 0; i < names.size(); i++) {
+            MyHashMap<String, String> kv = readKeyValues(REQUESTS + "/" + names.get(i));
+            int id;
+            RequestStatus status;
+            try {
+                id = Integer.parseInt(value(kv, "id"));
+                status = RequestStatus.valueOf(value(kv, "status"));
+            } catch (IllegalArgumentException e) {
+                throw new StorageException("Pull request file is corrupted: " + names.get(i), e);
+            }
+            PullRequest r = new PullRequest(id, unescape(value(kv, "title")),
+                    unescape(value(kv, "source")), unescape(value(kv, "target")), status);
+            int pos = sorted.size();
+            while (pos > 0 && sorted.get(pos - 1).getId() > id)
+                pos--;
+            sorted.add(pos, r);
+        }
+        return sorted;
     }
 }

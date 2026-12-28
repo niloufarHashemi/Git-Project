@@ -18,7 +18,8 @@ public class Main {
         FileManager files = new FileManager(path);
         RepositoryStorage storage = new FileRepositoryStorage(files);
         Hasher hasher = new Sha1Hasher();
-        RepositoryContext context = new RepositoryContext(storage, files);
+        StorageProvider provider = new FileStorageProvider();
+        RepositoryContext context = new RepositoryContext(storage, files, files.getRoot().getPath());
         StatusService statusService = new StatusService(context, hasher);
         CommitService commitService = new CommitService(context, hasher);
 
@@ -31,6 +32,8 @@ public class Main {
                 new BranchService(context, statusService),
                 new MergeService(context, statusService, commitService, hasher),
                 new RevertService(context, statusService, commitService),
+                new RemoteService(context, statusService, provider),
+                new PullRequestService(context, provider),
                 files.getRoot().getPath()).run();
     }
 }
