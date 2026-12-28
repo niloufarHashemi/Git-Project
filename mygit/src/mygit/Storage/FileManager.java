@@ -84,7 +84,12 @@ public class FileManager implements WorkspaceStorage {
 
     @Override
     public String cleanPath(String relPath) {
-        return normalize(relPath);
+        String clean = normalize(relPath);
+        String lower = clean.toLowerCase();
+        if (lower.equals(REPO_DIR) || lower.startsWith(REPO_DIR + "/"))
+            throw new InvalidInputException("The repository folder " + REPO_DIR
+                    + " cannot be used as a project path: " + relPath);
+        return clean;
     }
 
     public void makeDirectory(String relPath) {
