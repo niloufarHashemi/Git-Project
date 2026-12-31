@@ -24,11 +24,12 @@ public class Main {
         StorageProvider provider = new FileStorageProvider();
         RepositoryContext context = new RepositoryContext(storage, files, files.getRoot().getPath());
         StatusService statusService = new StatusService(context, hasher);
-        CommitService commitService = new CommitService(context, hasher);
+        PrefixSearchService prefixSearchService = new PrefixSearchService(context);
+        CommitService commitService = new CommitService(context, hasher, prefixSearchService);
         RepositoryService repositoryService = new RepositoryService(context);
         TrackingService trackingService = new TrackingService(context, hasher);
-        HistoryService historyService = new HistoryService(context);
-        BranchService branchService = new BranchService(context, statusService);
+        HistoryService historyService = new HistoryService(context, prefixSearchService);
+        BranchService branchService = new BranchService(context, statusService, prefixSearchService);
         MergeService mergeService = new MergeService(context, statusService, commitService, hasher);
         RevertService revertService = new RevertService(context, statusService, commitService);
         ResetService resetService = new ResetService(context);

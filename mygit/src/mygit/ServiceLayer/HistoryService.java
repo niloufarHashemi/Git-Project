@@ -12,11 +12,12 @@ public class HistoryService {
 
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
-
     private final RepositoryContext context;
+    private final PrefixSearchService prefixSearchService;
 
-    public HistoryService(RepositoryContext context) {
+    public HistoryService(RepositoryContext context, PrefixSearchService prefixSearchService) {
         this.context = context;
+        this.prefixSearchService = prefixSearchService;
     }
 
     public CommitInfo[] log() {
@@ -117,5 +118,30 @@ public class HistoryService {
             count++;
             from = at + key.length();
         }
+    }
+
+    public SearchHit[] searchPrefix(String prefix) {
+
+        String key = prefix == null ? "" : prefix.trim().toLowerCase();
+        if (key.isEmpty())
+            throw new InvalidInputException("Usage: git search --prefix \"<prefix>\"");
+        Repository repo = context.repo();
+        MyArrayList<String> ids = prefixSearchService.searchCommitIds(key);
+        MyPriorityQueue<SearchHit> queue = new MyPriorityQueue<>();
+        for (int i = 0; i < ids.size(); i++) {
+            Commit commit = repo.getCommits().get(ids.get(i));
+            if (commit == null)
+                continue;
+            queue.add(new SearchHit(commit.getId(), 1, commit.getTimestamp(), formatTime(commit.getTimestamp()),
+                    commit.getMessage()));
+        }
+        SearchHit[] result = new SearchHit[queue.size()];
+        for (int i = 0; i < result.length; i++)
+            result[i] = queue.removeMax();
+        return result;
+    }
+
+    public String[] searchBranchesByPrefix(String prefix) {
+        return prefixSearchService.searchBranches(prefix);
     }
 }

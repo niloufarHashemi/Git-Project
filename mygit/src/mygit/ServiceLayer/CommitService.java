@@ -9,10 +9,12 @@ import mygit.Storage.RepositoryStorage;
 public class CommitService {
     private final RepositoryContext context;
     private final Hasher hasher;
+    private final PrefixSearchService prefixSearchService;
 
-    public CommitService(RepositoryContext context, Hasher hasher) {
+    public CommitService(RepositoryContext context, Hasher hasher, PrefixSearchService prefixSearchService) {
         this.context = context;
         this.hasher = hasher;
+        this.prefixSearchService = prefixSearchService;
     }
 
     public String create(String message, boolean allowEmpty) {
@@ -21,7 +23,6 @@ public class CommitService {
         StagingArea staging = repo.getStaging();
         Config config = repo.getConfig();
         Head head = repo.getHead();
-
         String text = message == null ? "" : message.trim();
         if (text.isEmpty())
             throw new InvalidInputException("Commit message must not be empty.");
@@ -62,13 +63,15 @@ public class CommitService {
 
         Commit commit = new Commit(id, parentId, config.getUserName(), config.getUserEmail(), timestamp,
                             text, tree);
+
         storage.saveCommit(commit);
         repo.getCommits().put(id, commit);
         node.getCommits().addLast(commit);
-        repo.getUndoStack().push(new UndoRecord(node.getName(), parentId));
-        storage.saveUndoStack(repo.getUndoStack());
         repo.getRefs().set(node.getName(), id);
         storage.saveBranch(node, id);
+        repo.getUndoStack().push(new UndoRecord(node.getName(), parentId));
+        storage.saveUndoStack(repo.getUndoStack());
+        prefixSearchService.indexCommit(commit);
         staging.clear();
         storage.clearStaging();
         return "[" + node.getName() + " " + id.substring(0, 7) + "] " + text;

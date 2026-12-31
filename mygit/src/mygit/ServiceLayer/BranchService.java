@@ -9,10 +9,13 @@ public class BranchService {
 
     private final RepositoryContext context;
     private final StatusService statusService;
+    private final PrefixSearchService prefixSearchService;
 
-    public BranchService(RepositoryContext context, StatusService statusService) {
+    public BranchService(RepositoryContext context, StatusService statusService,
+                         PrefixSearchService prefixSearchService) {
         this.context = context;
         this.statusService = statusService;
+        this.prefixSearchService = prefixSearchService;
     }
 
     public String createBranch(String name) {
@@ -35,6 +38,7 @@ public class BranchService {
         repo.getRefs().set(name, tip);
         try {
             context.getStorage().saveBranch(node, tip);
+            prefixSearchService.indexBranch(name);
         } catch (VcsException e) {
             context.reload();
             throw e;

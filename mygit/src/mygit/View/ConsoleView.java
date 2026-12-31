@@ -146,18 +146,40 @@ public class ConsoleView {
                                 }
                             }
                         }),
-                new Command("search", "git search \"<keyword>\"", "Search commit messages",
+                new Command("search", "git search \"<keyword>\" | git search --prefix \"<prefix>\"", "Search commit messages or search by prefix",
                         args -> {
-                            requireArgs(args, 1, "git search \"<keyword>\"");
-                            SearchHit[] hits = historyService.search(args[0]);
-                            if (hits.length == 0) {
-                                System.out.println("No commit matches");
+                            if (args.length == 1) {
+                                SearchHit[] hits = historyService.search(args[0]);
+                                if (hits.length == 0) {
+                                    System.out.println("No commit matches");
+                                    return;
+                                }
+                                for (SearchHit x : hits)
+                                    System.out.println(x.shortId + " (score " + x.score + ") " + x.time + "  " + x.message);
                                 return;
                             }
-                            for (int i = 0; i < hits.length; i++) {
-                                System.out.println(hits[i].shortId + " (score " + hits[i].score + ") "
-                                        + hits[i].time + "  " + hits[i].message);
+                            if (args.length == 2 && args[0].equals("--prefix")) {
+                                String prefix = args[1];
+                                String[] branches = historyService.searchBranchesByPrefix(prefix);
+                                SearchHit[] hits = historyService.searchPrefix(prefix);
+                                System.out.println("Branches:");
+                                if (branches.length == 0)
+                                    System.out.println("  No matching branches");
+                                else {
+                                    for (String x : branches)
+                                        System.out.println("  " + x);
+                                }
+                                System.out.println();
+                                System.out.println("Commits:");
+                                if (hits.length == 0)
+                                    System.out.println("  No matching commits");
+                                else {
+                                    for (SearchHit x : hits)
+                                        System.out.println("  " + x.shortId + "  " + x.time + "  " + x.message);
+                                }
+                                return;
                             }
+                            throw new InvalidInputException("Usage: git search \"<keyword>\" | git search --prefix \"<prefix>\"");
                         }),
                 new Command("branch", "git branch [<branch_name>]", "List branches or create one",
                         args -> {
