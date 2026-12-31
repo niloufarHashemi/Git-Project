@@ -20,6 +20,7 @@ public class ConsoleView {
     private final RevertService revertService;
     private final RemoteService remoteService;
     private final PullRequestService pullRequestService;
+    private final ResetService resetService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
@@ -27,7 +28,7 @@ public class ConsoleView {
     public ConsoleView(RepositoryService repositoryService, TrackingService trackingService,
                        StatusService statusService, CommitService commitService,
                        HistoryService historyService, BranchService branchService,
-                       MergeService mergeService, RevertService revertService,
+                       MergeService mergeService, RevertService revertService, ResetService resetService,
                        RemoteService remoteService, PullRequestService pullRequestService, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
@@ -40,6 +41,7 @@ public class ConsoleView {
         this.rootPath = rootPath;
         this.remoteService = remoteService;
         this.pullRequestService = pullRequestService;
+        this.resetService = resetService;
         Handler pullRequestHandler = args -> {
             String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
             if (args.length == 1 && isOption(args[0], "list")) {
@@ -200,6 +202,33 @@ public class ConsoleView {
                         args -> {
                             requireArgs(args, 1, "git revert <commit_id>");
                             System.out.println(revertService.revert(args[0]));
+                        }),
+                new Command(
+                        "reset", "git reset [--soft|--mixed|--hard] <commit_id> | --undo", "Move branch HEAD to an earlier commit or undo reset",
+                        args -> {
+                            if (args.length == 1 && isOption(args[0], "undo")) {
+                                System.out.println(resetService.undo(true));
+                                return;
+                            }
+                            String mode = "mixed";
+                            String commitId;
+                            if (args.length == 1)
+                                commitId = args[0];
+                            else if (args.length == 2) {
+                                if (isOption(args[0], "soft"))
+                                    mode = "soft";
+                                else if (isOption(args[0], "mixed"))
+                                    mode = "mixed";
+                                else if (isOption(args[0], "hard"))
+                                    mode = "hard";
+                                else
+                                    throw new InvalidInputException("Usage: git reset [--soft|--mixed|--hard] <commit_id> | git reset --undo");
+                                commitId = args[1];
+                            }
+                            else
+                                throw new InvalidInputException("Usage: git reset [--soft|--mixed|--hard] <commit_id> | git reset --undo");
+                            boolean confirmed = mode.equals("hard");
+                            System.out.println(resetService.reset(commitId, mode, confirmed));
                         }),
                 new Command("remote", "git remote [<remote_path>]", "Show or set the remote folder",
                         args -> {

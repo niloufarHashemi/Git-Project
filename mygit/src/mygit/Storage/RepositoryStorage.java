@@ -3,6 +3,7 @@ package mygit.Storage;
 import mygit.Core.*;
 import mygit.DataStructures.BranchNode;
 import mygit.DataStructures.MyArrayList;
+import mygit.DataStructures.MyStack;
 
 public interface RepositoryStorage {
 
@@ -24,4 +25,6 @@ public interface RepositoryStorage {
     void clearMergeState();
     MyArrayList<PullRequest> loadRequests();
     void saveRequest(PullRequest request);
+    MyStack<UndoRecord> loadUndoStack();
+    void saveUndoStack(MyStack<UndoRecord> stack);
 }

@@ -60,14 +60,15 @@ public class CommitService {
             }
         }
 
-        Commit commit = new Commit(id, parentId, config.getUserName(), config.getUserEmail(),
-                timestamp, text, tree);
+        Commit commit = new Commit(id, parentId, config.getUserName(), config.getUserEmail(), timestamp,
+                            text, tree);
         storage.saveCommit(commit);
         repo.getCommits().put(id, commit);
         node.getCommits().addLast(commit);
+        repo.getUndoStack().push(new UndoRecord(node.getName(), parentId));
+        storage.saveUndoStack(repo.getUndoStack());
         repo.getRefs().set(node.getName(), id);
         storage.saveBranch(node, id);
-
         staging.clear();
         storage.clearStaging();
         return "[" + node.getName() + " " + id.substring(0, 7) + "] " + text;

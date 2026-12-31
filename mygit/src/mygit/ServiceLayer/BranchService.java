@@ -84,6 +84,7 @@ public class BranchService {
             newHead = Head.detached(destination.getId());
         }
         context.requireNoMerge();
+        statusService.requireClean("checkout");
         switchFiles(context.currentFiles(), destination.getFiles());
         repo.setHead(newHead);
         context.getStorage().saveHead(newHead);

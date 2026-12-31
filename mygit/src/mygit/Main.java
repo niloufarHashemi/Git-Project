@@ -1,3 +1,4 @@
+
 package mygit;
 
 import mygit.Algorithms.*;
@@ -8,7 +9,9 @@ import mygit.View.ConsoleView;
 import java.io.File;
 
 public class Main {
+
     public static void main(String[] args) {
+
         String path = args.length > 0 ? args[0] : ".";
         if (!new File(path).isDirectory()) {
             System.out.println("Error: folder not found: " + path);
@@ -22,18 +25,19 @@ public class Main {
         RepositoryContext context = new RepositoryContext(storage, files, files.getRoot().getPath());
         StatusService statusService = new StatusService(context, hasher);
         CommitService commitService = new CommitService(context, hasher);
+        RepositoryService repositoryService = new RepositoryService(context);
+        TrackingService trackingService = new TrackingService(context, hasher);
+        HistoryService historyService = new HistoryService(context);
+        BranchService branchService = new BranchService(context, statusService);
+        MergeService mergeService = new MergeService(context, statusService, commitService, hasher);
+        RevertService revertService = new RevertService(context, statusService, commitService);
+        ResetService resetService = new ResetService(context);
+        RemoteService remoteService = new RemoteService(context, statusService, provider);
+        PullRequestService pullRequestService = new PullRequestService(context, provider);
+        ConsoleView consoleView = new ConsoleView(repositoryService, trackingService, statusService,
+                commitService, historyService, branchService, mergeService, revertService, resetService,
+                remoteService, pullRequestService, files.getRoot().getPath());
 
-        new ConsoleView(
-                new RepositoryService(context),
-                new TrackingService(context, hasher),
-                statusService,
-                commitService,
-                new HistoryService(context),
-                new BranchService(context, statusService),
-                new MergeService(context, statusService, commitService, hasher),
-                new RevertService(context, statusService, commitService),
-                new RemoteService(context, statusService, provider),
-                new PullRequestService(context, provider),
-                files.getRoot().getPath()).run();
+        consoleView.run();
     }
 }
