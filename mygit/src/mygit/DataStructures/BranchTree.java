@@ -20,6 +20,7 @@ public class BranchTree<T extends Identifiable> {
         }
         BranchNode<T> node = new BranchNode<>(name, parent, forkCommitId);
         register(node);
+        parent.getChildren().add(node);
         return node;
     }
 
@@ -60,6 +61,7 @@ public class BranchTree<T extends Identifiable> {
         }
         return result;
     }
+
     private void register(BranchNode<T> node) {
         if (nodes.containsKey(node.getName())) {
             throw new InvalidInputException("Branch already exists: " + node.getName());
@@ -75,5 +77,37 @@ public class BranchTree<T extends Identifiable> {
             }
         }
         return -1;
+    }
+
+    public MyArrayList<String> treeLines(String activeName) {
+        MyArrayList<String> lines = new MyArrayList<>();
+        for (int i = 0; i < order.size(); i++) {
+            BranchNode<T> node = nodes.get(order.get(i));
+            if (node.getParent() == null) {
+                lines.add(label(node, activeName));
+                appendChildren(lines, node, "", activeName);
+            }
+        }
+        return lines;
+    }
+
+    private void appendChildren(MyArrayList<String> lines, BranchNode<T> parent, String prefix, String activeName) {
+        MyArrayList<BranchNode<T>> children = parent.getChildren();
+        for (int i = 0; i < children.size(); i++) {
+            BranchNode<T> child = children.get(i);
+            boolean last = i == children.size() - 1;
+            lines.add(prefix + (last ? "└── " : "├── ") + label(child, activeName));
+            appendChildren(lines, child, prefix + (last ? "    " : "│   "), activeName);
+        }
+    }
+
+    private String label(BranchNode<T> node, String activeName) {
+        String text = node.getName();
+        if (node.getName().equals(activeName))
+            text += " *";
+        String fork = node.getForkCommitId();
+        if (node.getParent() != null && fork != null)
+            text += "  (from " + (fork.length() > 7 ? fork.substring(0, 7) : fork) + ")";
+        return text;
     }
 }

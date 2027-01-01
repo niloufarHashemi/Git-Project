@@ -49,15 +49,10 @@ public class BranchService {
     public String[] listBranches() {
         Repository repo = context.repo();
         Head head = repo.getHead();
-        MyArrayList<String> names = repo.getBranches().names();
-        MyArrayList<String> lines = new MyArrayList<>();
-
+        String active = head.isDetached() ? null : head.getBranchName();
+        MyArrayList<String> lines = repo.getBranches().treeLines(active);
         if (head.isDetached())
             lines.add("* (HEAD detached at " + shortId(head.getCommitId()) + ")");
-        for (int i = 0; i < names.size(); i++) {
-            boolean active = !head.isDetached() && names.get(i).equals(head.getBranchName());
-            lines.add((active ? "* " : "  ") + names.get(i));
-        }
         return ListUtil.toArray(lines);
     }
 

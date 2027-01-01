@@ -5,6 +5,7 @@ public class BranchNode<T extends Identifiable> {
     private final BranchNode<T> parent;
     private final String forkCommitId;
     private final MyLinkedList<T> commits = new MyLinkedList<>();
+    private final MyArrayList<BranchNode<T>> children = new MyArrayList<>();
 
     public BranchNode(String name, BranchNode<T> parent, String forkCommitId) {
         this.name = name;
@@ -26,5 +27,9 @@ public class BranchNode<T extends Identifiable> {
 
     public MyLinkedList<T> getCommits() {
         return commits;
+    }
+
+    public MyArrayList<BranchNode<T>> getChildren() {
+        return children;
     }
 }
