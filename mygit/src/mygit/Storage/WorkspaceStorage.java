@@ -17,4 +17,12 @@ public interface WorkspaceStorage {
     MyArrayList<String> listFiles(String relDir);
 
     String cleanPath(String relPath);
+
+    boolean isDirectory(String relPath);
+
+    void makeDirectory(String relPath);
+
+    void deleteTree(String relPath);
+
+    MyArrayList<String> listChildren(String relDir);
 }

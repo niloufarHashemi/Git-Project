@@ -35,9 +35,11 @@ public class Main {
         ResetService resetService = new ResetService(context);
         RemoteService remoteService = new RemoteService(context, statusService, provider);
         PullRequestService pullRequestService = new PullRequestService(context, provider);
+        FileTreeService fileTreeService = new FileTreeService(context);
+        FileConsoleService fileConsoleService = new FileConsoleService(context);
         ConsoleView consoleView = new ConsoleView(repositoryService, trackingService, statusService,
                 commitService, historyService, branchService, mergeService, revertService, resetService,
-                remoteService, pullRequestService, files.getRoot().getPath());
+                remoteService, pullRequestService, fileTreeService, fileConsoleService, files.getRoot().getPath());
 
         consoleView.run();
     }

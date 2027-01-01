@@ -56,6 +56,12 @@ public class FileManager implements WorkspaceStorage {
         return resolve(relPath).isFile();
     }
 
+    public boolean isDirectory(String relPath) {
+        String clean = cleanPath(relPath);
+        File file = resolve(clean);
+        return file.exists() && file.isDirectory();
+    }
+
     public byte[] readBytes(String relPath) {
         File f = resolve(relPath);
         if (!f.isFile())

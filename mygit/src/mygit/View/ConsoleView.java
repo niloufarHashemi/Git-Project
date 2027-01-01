@@ -1,5 +1,6 @@
 package mygit.View;
 
+import mygit.DataStructures.MyArrayList;
 import mygit.Exception.*;
 import mygit.ServiceLayer.*;
 
@@ -21,6 +22,9 @@ public class ConsoleView {
     private final RemoteService remoteService;
     private final PullRequestService pullRequestService;
     private final ResetService resetService;
+    private final FileTreeService fileTreeService;
+    private final FileConsoleService files;
+    private final Command[] fileCommands;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
@@ -29,7 +33,8 @@ public class ConsoleView {
                        StatusService statusService, CommitService commitService,
                        HistoryService historyService, BranchService branchService,
                        MergeService mergeService, RevertService revertService, ResetService resetService,
-                       RemoteService remoteService, PullRequestService pullRequestService, String rootPath) {
+                       RemoteService remoteService, PullRequestService pullRequestService,
+                       FileTreeService fileTreeService, FileConsoleService files, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
@@ -42,6 +47,9 @@ public class ConsoleView {
         this.remoteService = remoteService;
         this.pullRequestService = pullRequestService;
         this.resetService = resetService;
+        this.fileTreeService = fileTreeService;
+        this.files = files;
+        this.fileCommands = createFileCommands();
         Handler pullRequestHandler = args -> {
             String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
             if (args.length == 1 && isOption(args[0], "list")) {
@@ -76,12 +84,12 @@ public class ConsoleView {
                 new Command("add", "git add <path | .>", "Stage changes",
                         args -> {
                             requireArgs(args, 1, "git add <path | .>");
-                            trackingService.add(args[0]);
+                            trackingService.add(files.toRootPath(args[0]));
                         }),
                 new Command("rm", "git rm <file_path>", "Delete a file and stage the deletion",
                         args -> {
                             requireArgs(args, 1, "git rm <file_path>");
-                            System.out.println("rm '" + trackingService.remove(args[0]) + "'");
+                            System.out.println("rm '" + trackingService.remove(files.toRootPath(args[0])) + "'");
                         }),
                 new Command("ls-files", "git ls-files", "List tracked files",
                         args -> {
@@ -107,9 +115,9 @@ public class ConsoleView {
                         args -> {
                             String usage = "Usage: git restore [--staged] <file_path>";
                             if (args.length == 1 && !args[0].startsWith("-")) {
-                                System.out.println("Restored " + trackingService.restoreWorking(args[0]));
+                                System.out.println("Restored " + trackingService.restoreWorking(files.toRootPath(args[0])));
                             } else if (args.length == 2 && (args[0].equals("--staged") || args[0].equals("-staged"))) {
-                                System.out.println("Unstaged " + trackingService.restoreStaged(args[1]));
+                                System.out.println("Unstaged " + trackingService.restoreStaged(files.toRootPath(args[1])));
                             } else {
                                 throw new InvalidInputException(usage);
                             }
@@ -218,7 +226,7 @@ public class ConsoleView {
                                 throw new InvalidInputException(
                                         "Usage: git conflict resolve <file_path> -use <ours|theirs|manual>");
                             }
-                            System.out.println(mergeService.resolve(args[1], args[3]));
+                            System.out.println(mergeService.resolve(files.toRootPath(args[1]), args[3]));
                         }),
                 new Command("revert", "git revert <commit_id>", "Undo a commit with a new commit",
                         args -> {
@@ -258,7 +266,7 @@ public class ConsoleView {
                                 String current = remoteService.currentRemote();
                                 System.out.println(current == null ? "No remote is set" : current);
                             } else if (args.length == 1) {
-                                System.out.println("Remote set to " + remoteService.setRemote(args[0]));
+                                System.out.println("Remote set to " + remoteService.setRemote(files.toExternalPath(args[0])));
                             } else {
                                 throw new InvalidInputException("Usage: git remote [<remote_path>]");
                             }
@@ -266,7 +274,7 @@ public class ConsoleView {
                 new Command("clone", "git clone <remote_path> <local_path>", "Copy a repository into a new folder",
                         args -> {
                             requireArgs(args, 2, "git clone <remote_path> <local_path>");
-                            System.out.println(remoteService.cloneRepository(args[0], args[1]));
+                            System.out.println(remoteService.cloneRepository(files.toExternalPath(args[0]), files.toExternalPath(args[1])));
                         }),
                 new Command("push", "git push <branch_name>", "Send a branch to the remote",
                         args -> {
@@ -282,6 +290,55 @@ public class ConsoleView {
                         "Manage merge requests on the remote", pullRequestHandler),
                 new Command("request-pull", "git request-pull -accept <id>",
                         "Same as pull-request (accept form used in the project text)", pullRequestHandler)
+        };
+    }
+
+    private Command[] createFileCommands() {
+        return new Command[] {
+                new Command("touch", "touch <file>", "Create an empty file", args -> {
+                    requireArgs(args, 1, "touch <file>");
+                    files.touch(args[0]);
+                }),
+                new Command("write", "write [-a] <file> \"<text>\"", "Write or append text", args -> {
+                    boolean append = args.length == 3 && args[0].equals("-a");
+                    if (!append && args.length != 2)
+                        throw new InvalidInputException("Usage: write [-a] <file> \"<text>\"");
+                    int start = append ? 1 : 0;
+                    files.write(args[start], args[start + 1], append);
+                }),
+                new Command("cat", "cat <file>", "Show a file", args -> {
+                    requireArgs(args, 1, "cat <file>");
+                    String content = files.read(args[0]);
+                    System.out.print(content);
+                    if (!content.isEmpty() && !content.endsWith("\n"))
+                        System.out.println();
+                }),
+                new Command("mkdir", "mkdir <dir>", "Create a folder", args -> {
+                    requireArgs(args, 1, "mkdir <dir>");
+                    files.makeDirectory(args[0]);
+                }),
+                new Command("cd", "cd <dir | .. | />", "Change folder", args -> {
+                    requireArgs(args, 1, "cd <dir>");
+                    files.changeDirectory(args[0]);
+                }),
+                new Command("ls", "ls [<dir>]", "List a folder", args -> {
+                    if (args.length > 1)
+                        throw new InvalidInputException("Usage: ls [<dir>]");
+                    for (String x : files.list(args.length == 0 ? null : args[0]))
+                        System.out.println(x);
+                }),
+                new Command("rm", "rm [-r] <path>", "Delete a file or folder", args -> {
+                    boolean recursive = args.length == 2 && args[0].equals("-r");
+                    if (!recursive && args.length != 1)
+                        throw new InvalidInputException("Usage: rm <file> | rm -r <dir>");
+                    files.remove(args[recursive ? 1 : 0], recursive);
+                }),
+                new Command("tree", "tree [<dir>]", "Show the folder tree", args -> {
+                    if (args.length > 1)
+                        throw new InvalidInputException("Usage: tree [<dir>]");
+                    String path = args.length == 0 ? files.currentDirectory() : files.toRootPath(args[0]);
+                    System.out.print(fileTreeService.build(path).toTreeString());
+                })
         };
     }
 
@@ -313,7 +370,7 @@ public class ConsoleView {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         System.out.println("mygit ready in " + rootPath + ". Type \"help\" for commands.");
         while (running) {
-            System.out.print("> ");
+            System.out.print("/" + files.currentDirectory() + "> ");
             System.out.flush();
             String line;
             try {
@@ -342,11 +399,16 @@ public class ConsoleView {
                 printHelp();
                 return;
             }
+            Command fileCommand = find(fileCommands, first);
+            if (fileCommand != null) {
+                fileCommand.run(slice(tokens, 1));
+                return;
+            }
             if (!first.equals("git"))
                 throw new InvalidInputException("Unknown command: " + first + ". Type \"help\".");
             if (tokens.length < 2)
                 throw new InvalidInputException("Usage: git <command>. Type \"help\".");
-            Command command = find(tokens[1]);
+            Command command = find(commands, tokens[1]);
             if (command == null)
                 throw new InvalidInputException("Unknown git command: " + tokens[1] + ". Type \"help\".");
             command.run(slice(tokens, 2));
@@ -357,8 +419,8 @@ public class ConsoleView {
         }
     }
 
-    private Command find(String name) {
-        for (Command x : commands) {
+    private Command find(Command[] list, String name) {
+        for (Command x : list) {
             if (x.getName().equals(name))
                 return x;
         }
@@ -392,6 +454,17 @@ public class ConsoleView {
             System.out.println(line + x.getDescription());
         }
         System.out.println("  help                              Show this list");
+        printUsages(commands);
+        printUsages(fileCommands);
         System.out.println("  exit                              Quit");
+    }
+
+    private void printUsages(Command[] list) {
+        for (Command x : list) {
+            StringBuilder line = new StringBuilder("  " + x.getUsage() + " ");
+            while (line.length() < 36)
+                line.append(' ');
+            System.out.println(line + x.getDescription());
+        }
     }
 }
