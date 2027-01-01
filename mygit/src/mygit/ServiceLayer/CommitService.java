@@ -17,7 +17,7 @@ public class CommitService {
         this.prefixSearchService = prefixSearchService;
     }
 
-    public String create(String message, boolean allowEmpty , String secondParentId) {
+    private String create(String message, boolean allowEmpty, String secondParentId) {
         Repository repo = context.repo();
         RepositoryStorage storage = context.getStorage();
         StagingArea staging = repo.getStaging();
@@ -77,11 +77,23 @@ public class CommitService {
         return "[" + node.getName() + " " + id.substring(0, 7) + "] " + text;
     }
 
-    public String commit(String message) {
+    public void requireCanCommit() {
         context.requireNoMerge();
-        return create(message, false , null);
+        Repository repo = context.repo();
+        if (repo.getStaging().isEmpty())
+            throw new StateException("Nothing to commit: the staging area is empty.");
+        if (!repo.getConfig().hasUser())
+            throw new StateException("Author is not set. Run: git register <name> <email>");
+        if (repo.getHead().isDetached())
+            throw new StateException("Cannot commit in detached HEAD state. Create a branch first.");
     }
 
+    public String commit(String message) {
+        context.requireNoMerge();
+        return create(message, false, null);
+    }
+
+    // used by revert: one parent, may be empty
     public String commitMerge(String message) {
         return create(message, true, null);
     }

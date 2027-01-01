@@ -1,6 +1,5 @@
 package mygit.View;
 
-import mygit.DataStructures.MyArrayList;
 import mygit.Exception.*;
 import mygit.ServiceLayer.*;
 
@@ -24,10 +23,11 @@ public class ConsoleView {
     private final ResetService resetService;
     private final FileTreeService fileTreeService;
     private final FileConsoleService files;
-    private final Command[] fileCommands;
     private final BlockService blockService;
     private final DiffService diffService;
+    private final VoiceCommitService voiceCommitService;
     private final String rootPath;
+    private final Command[] fileCommands;
     private final Command[] commands;
     private boolean running = true;
 
@@ -36,8 +36,13 @@ public class ConsoleView {
                        HistoryService historyService, BranchService branchService,
                        MergeService mergeService, RevertService revertService, ResetService resetService,
                        RemoteService remoteService, PullRequestService pullRequestService,
-                       FileTreeService fileTreeService, FileConsoleService files, BlockService blockService,
-                       DiffService diffService, String rootPath) {
+                       FileTreeService fileTreeService, FileConsoleService files,
+                       BlockService blockService, DiffService diffService,
+                       VoiceCommitService voiceCommitService, String rootPath) {
+        this.voiceCommitService = voiceCommitService;
+        this.diffService = diffService;
+        this.blockService = blockService;
+        this.files = files;
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
@@ -51,10 +56,7 @@ public class ConsoleView {
         this.pullRequestService = pullRequestService;
         this.resetService = resetService;
         this.fileTreeService = fileTreeService;
-        this.files = files;
         this.fileCommands = createFileCommands();
-        this.blockService = blockService;
-        this.diffService = diffService;
         Handler pullRequestHandler = args -> {
             String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
             if (args.length == 1 && isOption(args[0], "list")) {
@@ -109,8 +111,12 @@ public class ConsoleView {
                             requireArgs(args, 0, "git status");
                             printStatus(statusService.status());
                         }),
-                new Command("commit", "git commit -m \"<message>\"", "Save a snapshot of staged changes",
+                new Command("commit", "git commit -m \"<message>\" | --voice", "Save a snapshot of staged changes",
                         args -> {
+                            if (args.length == 1 && args[0].equals("--voice")) {
+                                System.out.println(voiceCommitService.commit());
+                                return;
+                            }
                             if (args.length != 2 || !args[0].equals("-m")) {
                                 throw new InvalidInputException("Usage: git commit -m \"<message>\"");
                             }
@@ -126,6 +132,31 @@ public class ConsoleView {
                             } else {
                                 throw new InvalidInputException(usage);
                             }
+                        }),
+                new Command("blocks", "git blocks <path> [<size>]", "Compare file blocks with the last commit",
+                        args -> {
+                            if (args.length != 1 && args.length != 2)
+                                throw new InvalidInputException("Usage: git blocks <path> [<size>]");
+                            int size = BlockService.DEFAULT_BLOCK_SIZE;
+                            if (args.length == 2) {
+                                try {
+                                    size = Integer.parseInt(args[1]);
+                                } catch (NumberFormatException e) {
+                                    throw new InvalidInputException("Invalid block size: " + args[1]);
+                                }
+                            }
+                            for (String x : blockService.blocks(files.toRootPath(args[0]), size))
+                                System.out.println(x);
+                        }),
+                new Command("diff", "git diff [--staged] [<path>]", "Show line-by-line changes",
+                        args -> {
+                            boolean staged = args.length > 0 && isOption(args[0], "staged");
+                            int next = staged ? 1 : 0;
+                            if (args.length > next + 1 || (args.length == next + 1 && args[next].startsWith("-")))
+                                throw new InvalidInputException("Usage: git diff [--staged] [<path>]");
+                            String path = args.length == next ? "" : files.toRootPath(args[next]);
+                            for (String x : diffService.diff(staged, path))
+                                System.out.println(x);
                         }),
                 new Command("log", "git log", "Show the commit history",
                         args -> {
@@ -279,7 +310,8 @@ public class ConsoleView {
                 new Command("clone", "git clone <remote_path> <local_path>", "Copy a repository into a new folder",
                         args -> {
                             requireArgs(args, 2, "git clone <remote_path> <local_path>");
-                            System.out.println(remoteService.cloneRepository(files.toExternalPath(args[0]), files.toExternalPath(args[1])));
+                            System.out.println(remoteService.cloneRepository(
+                                    files.toExternalPath(args[0]), files.toExternalPath(args[1])));
                         }),
                 new Command("push", "git push <branch_name>", "Send a branch to the remote",
                         args -> {
@@ -294,81 +326,7 @@ public class ConsoleView {
                 new Command("pull-request", "git pull-request <src> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>",
                         "Manage merge requests on the remote", pullRequestHandler),
                 new Command("request-pull", "git request-pull -accept <id>",
-                        "Same as pull-request (accept form used in the project text)", pullRequestHandler),
-                new Command("blocks", "git blocks <path> [<size>]", "Compare file blocks with the last commit",
-                        args -> {
-                            if (args.length != 1 && args.length != 2)
-                                throw new InvalidInputException("Usage: git blocks <path> [<size>]");
-                            int size = BlockService.DEFAULT_BLOCK_SIZE;
-                            if (args.length == 2) {
-                                try {
-                                    size = Integer.parseInt(args[1]);
-                                } catch (NumberFormatException e) {
-                                    throw new InvalidInputException("Invalid block size: " + args[1]);
-                                }
-                            }
-                            for (String x : blockService.blocks(files.toRootPath(args[0]), size))
-                                System.out.println(x);
-                        }),
-                new Command("diff", "git diff [--staged] [<path>]", "Show line-by-line changes",
-                args -> {
-                    boolean staged = args.length > 0 && isOption(args[0], "staged");
-                    int next = staged ? 1 : 0;
-                    if (args.length > next + 1 || (args.length == next + 1 && args[next].startsWith("-")))
-                        throw new InvalidInputException("Usage: git diff [--staged] [<path>]");
-                    String path = args.length == next ? "" : files.toRootPath(args[next]);
-                    for (String x : diffService.diff(staged, path))
-                        System.out.println(x);
-                        })
-        };
-    }
-
-    private Command[] createFileCommands() {
-        return new Command[] {
-                new Command("touch", "touch <file>", "Create an empty file", args -> {
-                    requireArgs(args, 1, "touch <file>");
-                    files.touch(args[0]);
-                }),
-                new Command("write", "write [-a] <file> \"<text>\"", "Write or append text", args -> {
-                    boolean append = args.length == 3 && args[0].equals("-a");
-                    if (!append && args.length != 2)
-                        throw new InvalidInputException("Usage: write [-a] <file> \"<text>\"");
-                    int start = append ? 1 : 0;
-                    files.write(args[start], args[start + 1], append);
-                }),
-                new Command("cat", "cat <file>", "Show a file", args -> {
-                    requireArgs(args, 1, "cat <file>");
-                    String content = files.read(args[0]);
-                    System.out.print(content);
-                    if (!content.isEmpty() && !content.endsWith("\n"))
-                        System.out.println();
-                }),
-                new Command("mkdir", "mkdir <dir>", "Create a folder", args -> {
-                    requireArgs(args, 1, "mkdir <dir>");
-                    files.makeDirectory(args[0]);
-                }),
-                new Command("cd", "cd <dir | .. | />", "Change folder", args -> {
-                    requireArgs(args, 1, "cd <dir>");
-                    files.changeDirectory(args[0]);
-                }),
-                new Command("ls", "ls [<dir>]", "List a folder", args -> {
-                    if (args.length > 1)
-                        throw new InvalidInputException("Usage: ls [<dir>]");
-                    for (String x : files.list(args.length == 0 ? null : args[0]))
-                        System.out.println(x);
-                }),
-                new Command("rm", "rm [-r] <path>", "Delete a file or folder", args -> {
-                    boolean recursive = args.length == 2 && args[0].equals("-r");
-                    if (!recursive && args.length != 1)
-                        throw new InvalidInputException("Usage: rm <file> | rm -r <dir>");
-                    files.remove(args[recursive ? 1 : 0], recursive);
-                }),
-                new Command("tree", "tree [<dir>]", "Show the folder tree", args -> {
-                    if (args.length > 1)
-                        throw new InvalidInputException("Usage: tree [<dir>]");
-                    String path = args.length == 0 ? files.currentDirectory() : files.toRootPath(args[0]);
-                    System.out.print(fileTreeService.build(path).toTreeString());
-                })
+                        "Same as pull-request (accept form used in the project text)", pullRequestHandler)
         };
     }
 
@@ -474,27 +432,70 @@ public class ConsoleView {
         return arg.equals("-" + name) || arg.equals("--" + name);
     }
 
-    private void printHelp() {
-        System.out.println("Commands:");
-        for (Command x : commands) {
-            StringBuilder line = new StringBuilder("  " + x.getUsage());
-            while (line.length() < 36) {
-                line.append(' ');
-            }
-            System.out.println(line + x.getDescription());
-        }
-        System.out.println("  help                              Show this list");
-        printUsages(commands);
-        printUsages(fileCommands);
-        System.out.println("  exit                              Quit");
+    private Command[] createFileCommands() {
+        return new Command[] {
+                new Command("touch", "touch <file>", "Create an empty file", args -> {
+                    requireArgs(args, 1, "touch <file>");
+                    files.touch(args[0]);
+                }),
+                new Command("write", "write [-a] <file> \"<text>\"", "Write or append text", args -> {
+                    boolean append = args.length == 3 && args[0].equals("-a");
+                    if (!append && args.length != 2)
+                        throw new InvalidInputException("Usage: write [-a] <file> \"<text>\"");
+                    int start = append ? 1 : 0;
+                    files.write(args[start], args[start + 1], append);
+                }),
+                new Command("cat", "cat <file>", "Show a file", args -> {
+                    requireArgs(args, 1, "cat <file>");
+                    String content = files.read(args[0]);
+                    System.out.print(content);
+                    if (!content.isEmpty() && !content.endsWith("\n"))
+                        System.out.println();
+                }),
+                new Command("mkdir", "mkdir <dir>", "Create a folder", args -> {
+                    requireArgs(args, 1, "mkdir <dir>");
+                    files.makeDirectory(args[0]);
+                }),
+                new Command("cd", "cd <dir | .. | />", "Change folder", args -> {
+                    requireArgs(args, 1, "cd <dir>");
+                    files.changeDirectory(args[0]);
+                }),
+                new Command("ls", "ls [<dir>]", "List a folder", args -> {
+                    if (args.length > 1)
+                        throw new InvalidInputException("Usage: ls [<dir>]");
+                    for (String x : files.list(args.length == 0 ? null : args[0]))
+                        System.out.println(x);
+                }),
+                new Command("rm", "rm [-r] <path>", "Delete a file or folder", args -> {
+                    boolean recursive = args.length == 2 && args[0].equals("-r");
+                    if (!recursive && args.length != 1)
+                        throw new InvalidInputException("Usage: rm <file> | rm -r <dir>");
+                    files.remove(args[recursive ? 1 : 0], recursive);
+                }),
+                new Command("tree", "tree [<dir>]", "Show the folder tree", args -> {
+                    if (args.length > 1)
+                        throw new InvalidInputException("Usage: tree [<dir>]");
+                    String path = args.length == 0 ? files.currentDirectory() : files.toRootPath(args[0]);
+                    System.out.print(fileTreeService.build(path).toTreeString());
+                })
+        };
     }
 
     private void printUsages(Command[] list) {
         for (Command x : list) {
             StringBuilder line = new StringBuilder("  " + x.getUsage() + " ");
-            while (line.length() < 36)
+            while (line.length() < 36) {
                 line.append(' ');
+            }
             System.out.println(line + x.getDescription());
         }
+    }
+
+    private void printHelp() {
+        System.out.println("Commands:");
+        printUsages(commands);
+        printUsages(fileCommands);
+        System.out.println("  help                              Show this list");
+        System.out.println("  exit                              Quit");
     }
 }
