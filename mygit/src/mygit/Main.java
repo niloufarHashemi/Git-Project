@@ -37,9 +37,11 @@ public class Main {
         PullRequestService pullRequestService = new PullRequestService(context, provider);
         FileTreeService fileTreeService = new FileTreeService(context);
         FileConsoleService fileConsoleService = new FileConsoleService(context);
+        BlockService blockService = new BlockService(context, hasher);
+
         ConsoleView consoleView = new ConsoleView(repositoryService, trackingService, statusService,
                 commitService, historyService, branchService, mergeService, revertService, resetService,
-                remoteService, pullRequestService, fileTreeService, fileConsoleService, files.getRoot().getPath());
+                remoteService, pullRequestService, fileTreeService, fileConsoleService, blockService, files.getRoot().getPath());
 
         consoleView.run();
     }

@@ -25,6 +25,7 @@ public class ConsoleView {
     private final FileTreeService fileTreeService;
     private final FileConsoleService files;
     private final Command[] fileCommands;
+    private final BlockService blockService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
@@ -34,7 +35,8 @@ public class ConsoleView {
                        HistoryService historyService, BranchService branchService,
                        MergeService mergeService, RevertService revertService, ResetService resetService,
                        RemoteService remoteService, PullRequestService pullRequestService,
-                       FileTreeService fileTreeService, FileConsoleService files, String rootPath) {
+                       FileTreeService fileTreeService, FileConsoleService files, BlockService blockService,
+                       String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
@@ -50,6 +52,7 @@ public class ConsoleView {
         this.fileTreeService = fileTreeService;
         this.files = files;
         this.fileCommands = createFileCommands();
+        this.blockService = blockService;
         Handler pullRequestHandler = args -> {
             String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
             if (args.length == 1 && isOption(args[0], "list")) {
@@ -289,7 +292,22 @@ public class ConsoleView {
                 new Command("pull-request", "git pull-request <src> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>",
                         "Manage merge requests on the remote", pullRequestHandler),
                 new Command("request-pull", "git request-pull -accept <id>",
-                        "Same as pull-request (accept form used in the project text)", pullRequestHandler)
+                        "Same as pull-request (accept form used in the project text)", pullRequestHandler),
+                new Command("blocks", "git blocks <path> [<size>]", "Compare file blocks with the last commit",
+                        args -> {
+                            if (args.length != 1 && args.length != 2)
+                                throw new InvalidInputException("Usage: git blocks <path> [<size>]");
+                            int size = BlockService.DEFAULT_BLOCK_SIZE;
+                            if (args.length == 2) {
+                                try {
+                                    size = Integer.parseInt(args[1]);
+                                } catch (NumberFormatException e) {
+                                    throw new InvalidInputException("Invalid block size: " + args[1]);
+                                }
+                            }
+                            for (String x : blockService.blocks(files.toRootPath(args[0]), size))
+                                System.out.println(x);
+                        })
         };
     }
 
