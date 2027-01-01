@@ -1,5 +1,6 @@
 package mygit.ServiceLayer;
 
+import mygit.Algorithms.CommitGraph;
 import mygit.Core.Commit;
 import mygit.Core.Head;
 import mygit.Core.Repository;
@@ -111,20 +112,16 @@ public class RevertService {
         return commitService.commitMerge("Revert \"" + target.getMessage() + "\"");
     }
 
-    private static boolean isInHistory(Repository repo, String targetId, String tipId) {
-        String current = tipId;
-        while (current != null) {
-            if (current.equals(targetId))
-                return true;
-            Commit c = repo.getCommits().get(current);
-            if (c == null)
-                throw new StorageException("History is broken, missing commit: " + current);
-            current = c.getParentHash();
-        }
-        return false;
-    }
-
     private static String shortId(String id) {
         return id.length() > 7 ? id.substring(0, 7) : id;
+    }
+
+    private static boolean isInHistory(Repository repo, String targetId, String tipId) {
+        MyArrayList<Commit> history = CommitGraph.walk(repo.getCommits(), tipId);
+        for (int i = 0; i < history.size(); i++) {
+            if (history.get(i).getId().equals(targetId))
+                return true;
+        }
+        return false;
     }
 }

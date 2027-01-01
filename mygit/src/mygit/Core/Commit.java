@@ -7,16 +7,18 @@ public class Commit implements Identifiable {
 
     private final String id;
     private final String parentHash;
+    private final String secondParentHash;
     private final String authorName;
     private final String authorEmail;
     private final long timestamp;
     private final String message;
     private final AVLTree<String, TrackedFile> files;
 
-    public Commit(String id, String parentHash, String authorName, String authorEmail,
+    public Commit(String id, String parentHash, String secondParentHash, String authorName, String authorEmail,
                   long timestamp, String message, AVLTree<String, TrackedFile> files) {
         this.id = id;
         this.parentHash = parentHash;
+        this.secondParentHash = secondParentHash;
         this.authorName = authorName;
         this.authorEmail = authorEmail;
         this.timestamp = timestamp;
@@ -54,5 +56,9 @@ public class Commit implements Identifiable {
 
     public AVLTree<String, TrackedFile> getFiles() {
         return files;
+    }
+
+    public String getSecondParentHash() {
+        return secondParentHash;
     }
 }

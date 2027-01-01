@@ -171,6 +171,8 @@ public class FileRepositoryStorage implements RepositoryStorage {
         writeText(dir + "/filelist", list.toString());
         StringBuilder meta = new StringBuilder();
         meta.append("parent=").append(c.hasParent() ? c.getParentHash() : "").append('\n');
+        if (c.getSecondParentHash() != null)
+            meta.append("parent2=").append(c.getSecondParentHash()).append('\n');
         meta.append("authorName=").append(escape(c.getAuthorName())).append('\n');
         meta.append("authorEmail=").append(escape(c.getAuthorEmail())).append('\n');
         meta.append("timestamp=").append(c.getTimestamp()).append('\n');
@@ -222,9 +224,9 @@ public class FileRepositoryStorage implements RepositoryStorage {
                 tree.put(path, new TrackedFile(path, line.substring(0, t1), line.substring(t1 + 1, t2)));
             }
         }
-        return new Commit(id, parent.isEmpty() ? null : parent,
-                unescape(value(meta, "authorName")), unescape(value(meta, "authorEmail")),
-                timestamp, unescape(value(meta, "message")), tree);
+        String second = meta.get("parent2");
+        return new Commit(id, parent.isEmpty() ? null : parent, second, unescape(value(meta, "authorName")),
+                unescape(value(meta, "authorEmail")), timestamp, unescape(value(meta, "message")), tree);
     }
 
     @Override

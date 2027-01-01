@@ -134,9 +134,7 @@ public class MergeService {
             sb.append("\nResolve each with: git conflict resolve <file> -use <ours|theirs|manual>");
             throw new MergeConflictException(sb.toString());
         }
-        if (applyPaths.isEmpty())
-            return "Already up to date";
-        return commitService.commitMerge(mergeMessage(source, targetName));
+        return commitService.commitMerge(mergeMessage(source, targetName), sourceTip);
     }
 
     public String resolve(String rawPath, String mode) {
@@ -182,8 +180,8 @@ public class MergeService {
             context.getStorage().saveStaging(repo.getStaging());
 
             if (state.isResolved()) {
-                String line = commitService.commitMerge(
-                        mergeMessage(state.getSourceBranch(), repo.getHead().getBranchName()));
+                String line = commitService.commitMerge(mergeMessage(state.getSourceBranch(),
+                                repo.getHead().getBranchName()), state.getSourceCommitId());
                 repo.setMergeState(null);
                 context.getStorage().clearMergeState();
                 return "Resolved " + p + "\n" + line;

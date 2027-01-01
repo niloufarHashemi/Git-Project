@@ -1,5 +1,6 @@
 package mygit.ServiceLayer;
 
+import mygit.Algorithms.CommitGraph;
 import mygit.Core.Commit;
 import mygit.Core.Config;
 import mygit.Core.Head;
@@ -142,17 +143,7 @@ public class RemoteService {
                 throw new RemoteException("Push the parent branch '" + parent.getName()
                         + "' first. It must contain the commit where '" + name + "' started.");
         }
-
-
-        MyArrayList<Commit> fresh = new MyArrayList<>();
-        String current = tip;
-        while (current != null && !remote.getCommits().search(current)) {
-            Commit c = repo.getCommits().get(current);
-            if (c == null)
-                throw new StorageException("History is broken, missing commit: " + current);
-            fresh.add(c);
-            current = c.getParentHash();
-        }
+        MyArrayList<Commit> fresh = missingCommits(repo.getCommits(), tip, remote.getCommits());
         for (int i = fresh.size() - 1; i >= 0; i--)
             copyCommit(fresh.get(i), context.getStorage(), remoteStorage);
 
@@ -203,16 +194,7 @@ public class RemoteService {
                         + "' first. It must contain the commit where '" + name + "' started.");
         }
 
-        MyArrayList<Commit> fresh = new MyArrayList<>();
-        String current = remoteTip;
-        while (current != null && !repo.getCommits().search(current)) {
-            Commit c = remote.getCommits().get(current);
-            if (c == null)
-                throw new StorageException("Remote history is broken, missing commit: " + current);
-            fresh.add(c);
-            current = c.getParentHash();
-        }
-
+        MyArrayList<Commit> fresh = missingCommits(remote.getCommits(), remoteTip, repo.getCommits());
         Head head = repo.getHead();
         boolean active = !head.isDetached() && head.getBranchName().equals(name);
         int added;
@@ -288,5 +270,15 @@ public class RemoteService {
         for (int i = own.size() - 1; i >= 0; i--)
             node.getCommits().addLast(own.get(i));
         return own.size();
+    }
+
+    private static MyArrayList<Commit> missingCommits(BST<String, Commit> source, String tip, BST<String, Commit> other) {
+        MyArrayList<Commit> all = CommitGraph.walk(source, tip);
+        MyArrayList<Commit> missing = new MyArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            if (!other.search(all.get(i).getId()))
+                missing.add(all.get(i));
+        }
+        return missing;
     }
 }

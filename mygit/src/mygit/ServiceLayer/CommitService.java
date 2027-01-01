@@ -17,7 +17,7 @@ public class CommitService {
         this.prefixSearchService = prefixSearchService;
     }
 
-    public String create(String message, boolean allowEmpty) {
+    public String create(String message, boolean allowEmpty , String secondParentId) {
         Repository repo = context.repo();
         RepositoryStorage storage = context.getStorage();
         StagingArea staging = repo.getStaging();
@@ -42,10 +42,10 @@ public class CommitService {
         MyArrayList<String> paths = snapshot.keys();
 
         long timestamp = System.currentTimeMillis();
-        String id = hasher.hashCommit(buildMetadata(parentId, paths, snapshot, config, timestamp, text));
+        String id = hasher.hashCommit(buildMetadata(parentId, secondParentId, paths, snapshot, config, timestamp, text));
         while (repo.getCommits().search(id)) {
             timestamp++;
-            id = hasher.hashCommit(buildMetadata(parentId, paths, snapshot, config, timestamp, text));
+            id = hasher.hashCommit(buildMetadata(parentId, secondParentId, paths, snapshot, config, timestamp, text));
         }
 
         AVLTree<String, TrackedFile> base = context.currentFiles();
@@ -61,7 +61,7 @@ public class CommitService {
             }
         }
 
-        Commit commit = new Commit(id, parentId, config.getUserName(), config.getUserEmail(), timestamp,
+        Commit commit = new Commit(id, parentId, secondParentId, config.getUserName(), config.getUserEmail(), timestamp,
                             text, tree);
 
         storage.saveCommit(commit);
@@ -79,18 +79,24 @@ public class CommitService {
 
     public String commit(String message) {
         context.requireNoMerge();
-        return create(message, false);
+        return create(message, false , null);
     }
 
     public String commitMerge(String message) {
-        return create(message, true);
+        return create(message, true, null);
     }
 
-    private static String buildMetadata(String parentId, MyArrayList<String> paths,
+    public String commitMerge(String message, String secondParentId) {
+        return create(message, true, secondParentId);
+    }
+
+    private static String buildMetadata(String parentId, String secondParentId, MyArrayList<String> paths,
                                         AVLTree<String, String> snapshot, Config config,
                                         long timestamp, String message) {
         StringBuilder sb = new StringBuilder();
         sb.append("parent=").append(parentId == null ? "" : parentId).append('\n');
+        if (secondParentId != null)
+            sb.append("parent2=").append(secondParentId).append('\n');
         for (int i = 0; i < paths.size(); i++) {
             sb.append("file=").append(paths.get(i)).append('\t')
                     .append(snapshot.get(paths.get(i))).append('\n');

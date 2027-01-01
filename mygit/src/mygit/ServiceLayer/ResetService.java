@@ -203,4 +203,13 @@ public class ResetService {
             return id == null;
         return forkId.equals(id);
     }
+
+    private void requireForkPointsKept(BranchNode<Commit> node, String targetId) {
+        MyArrayList<BranchNode<Commit>> children = node.getChildren();
+        for (int i = 0; i < children.size(); i++) {
+            BranchNode<Commit> child = children.get(i);
+            if (!CommitHistory.isAncestor(context.repo().getCommits(), child.getForkCommitId(), targetId))
+                throw new StateException("Cannot move before the fork point of branch '" + child.getName() + "'.");
+        }
+    }
 }

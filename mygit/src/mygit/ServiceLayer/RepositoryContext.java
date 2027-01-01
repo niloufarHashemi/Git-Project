@@ -96,13 +96,7 @@ public class RepositoryContext {
     }
 
     public String commonAncestor(String idA, String idB) {
-        Repository r = repo();
-        return new LowestCommonAncestor(id -> {
-            Commit c = r.getCommits().get(id);
-            if (c == null)
-                throw new StorageException("History is broken, missing commit: " + id);
-            return c.getParentHash();
-        }).find(idA, idB);
+        return new LowestCommonAncestor(repo().getCommits()).find(idA, idB);
     }
 
     public void requireNoMerge() {

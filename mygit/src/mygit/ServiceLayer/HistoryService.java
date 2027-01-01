@@ -1,5 +1,6 @@
 package mygit.ServiceLayer;
 
+import mygit.Algorithms.CommitGraph;
 import mygit.Core.*;
 import mygit.DataStructures.*;
 import mygit.Exception.*;
@@ -25,9 +26,7 @@ public class HistoryService {
         if (repo.getCommits().isEmpty())
             return new CommitInfo[0];
         Head head = repo.getHead();
-        MyArrayList<Commit> list = head.isDetached() ? walkParents(repo, head.getCommitId())
-                : repo.getBranches().history(head.getBranchName());
-
+        MyArrayList<Commit> list = CommitGraph.walk(repo.getCommits(), context.currentCommit().getId());
         CommitInfo[] result = new CommitInfo[list.size()];
         for (int i = 0; i < result.length; i++)
             result[i] = toInfo(list.get(i), new String[0]);
@@ -58,19 +57,6 @@ public class HistoryService {
         for (int i = 0; i < result.length; i++)
             result[i] = queue.removeMax();
         return result;
-    }
-
-    private static MyArrayList<Commit> walkParents(Repository repo, String startId) {
-        MyArrayList<Commit> list = new MyArrayList<>();
-        String current = startId;
-        while (current != null) {
-            Commit c = repo.getCommits().get(current);
-            if (c == null)
-                throw new StorageException("History is broken, missing commit: " + current);
-            list.add(c);
-            current = c.getParentHash();
-        }
-        return list;
     }
 
     private static String[] changedFiles(Repository repo, Commit c) {
