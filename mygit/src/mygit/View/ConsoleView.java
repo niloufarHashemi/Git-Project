@@ -26,6 +26,7 @@ public class ConsoleView {
     private final FileConsoleService files;
     private final Command[] fileCommands;
     private final BlockService blockService;
+    private final DiffService diffService;
     private final String rootPath;
     private final Command[] commands;
     private boolean running = true;
@@ -36,7 +37,7 @@ public class ConsoleView {
                        MergeService mergeService, RevertService revertService, ResetService resetService,
                        RemoteService remoteService, PullRequestService pullRequestService,
                        FileTreeService fileTreeService, FileConsoleService files, BlockService blockService,
-                       String rootPath) {
+                       DiffService diffService, String rootPath) {
         this.repositoryService = repositoryService;
         this.commandParser = new CommandParser();
         this.commitService = commitService;
@@ -53,6 +54,7 @@ public class ConsoleView {
         this.files = files;
         this.fileCommands = createFileCommands();
         this.blockService = blockService;
+        this.diffService = diffService;
         Handler pullRequestHandler = args -> {
             String usage = "Usage: git pull-request <source> <target> -m \"<title>\" | -list | -reject <id> | -accept <id>";
             if (args.length == 1 && isOption(args[0], "list")) {
@@ -307,6 +309,16 @@ public class ConsoleView {
                             }
                             for (String x : blockService.blocks(files.toRootPath(args[0]), size))
                                 System.out.println(x);
+                        }),
+                new Command("diff", "git diff [--staged] [<path>]", "Show line-by-line changes",
+                args -> {
+                    boolean staged = args.length > 0 && isOption(args[0], "staged");
+                    int next = staged ? 1 : 0;
+                    if (args.length > next + 1 || (args.length == next + 1 && args[next].startsWith("-")))
+                        throw new InvalidInputException("Usage: git diff [--staged] [<path>]");
+                    String path = args.length == next ? "" : files.toRootPath(args[next]);
+                    for (String x : diffService.diff(staged, path))
+                        System.out.println(x);
                         })
         };
     }

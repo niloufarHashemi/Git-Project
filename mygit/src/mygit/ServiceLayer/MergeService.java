@@ -1,6 +1,8 @@
 package mygit.ServiceLayer;
 
+import mygit.Algorithms.DiffEngine;
 import mygit.Algorithms.Hasher;
+import mygit.Algorithms.MergeResult;
 import mygit.Core.*;
 import mygit.DataStructures.*;
 import mygit.Exception.*;
@@ -17,6 +19,7 @@ public class MergeService {
     private final CommitService commitService;
     private final ChangeApplier applier;
     private final Hasher hasher;
+    private final DiffEngine diffEngine = new DiffEngine();
 
     public MergeService(RepositoryContext context, StatusService statusService,
                         CommitService commitService, Hasher hasher) {
@@ -105,8 +108,29 @@ public class MergeService {
                 applyHashes.add(sh);
                 applyData.add(sh == null ? null : readFile(theirs.get(p)));
             } else {
-                conflictPaths.add(p);
-                conflictData.add(conflictText(t, theirs.get(p)));
+                byte[] merged = null;
+                boolean conflict = true;
+                if (t != null && sh != null) {
+                    byte[] o = readFile(t);
+                    byte[] s = readFile(theirs.get(p));
+                    byte[] b = bh == null ? new byte[0] : readFile(base.get(p));
+                    if (!DiffService.isBinary(o) && !DiffService.isBinary(s) && !DiffService.isBinary(b)) {
+                        MergeResult result = diffEngine.merge(utf8(b), utf8(o), utf8(s));
+                        merged = result.getText().getBytes(StandardCharsets.UTF_8);
+                        conflict = result.isConflict();
+                    }
+                }
+                if (conflict) {
+                    conflictPaths.add(p);
+                    conflictData.add(merged != null ? merged : conflictText(t, theirs.get(p)));
+                } else {
+                    String mergedHash = hasher.hashBlob(merged);
+                    if (!mergedHash.equals(th)) {
+                        applyPaths.add(p);
+                        applyHashes.add(mergedHash);
+                        applyData.add(merged);
+                    }
+                }
             }
         }
 
@@ -283,5 +307,9 @@ public class MergeService {
 
     private static String mergeMessage(String source, String target) {
         return "Merge branch '" + source + "' into '" + target + "'";
+    }
+
+    private static String utf8(byte[] data) {
+        return new String(data, StandardCharsets.UTF_8);
     }
 }
